@@ -79,37 +79,71 @@ class LevelManager:
         return layout, (eagle_x, eagle_y)
 
     def _build_boss_arena(self) -> tuple[list[list[int]], tuple[int, int], tuple[int, int]]:
-        """Create a dedicated boss arena with steel cover and open lanes."""
-        layout = [[TileType.EMPTY for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
+        """Create a dedicated 12x12 boss arena centered on the 26x26 grid.
 
-        # Border steel frame.
-        for x in range(GRID_WIDTH):
-            layout[0][x] = TileType.STEEL
-            layout[GRID_HEIGHT - 1][x] = TileType.STEEL
-        for y in range(GRID_HEIGHT):
-            layout[y][0] = TileType.STEEL
-            layout[y][GRID_WIDTH - 1] = TileType.STEEL
+        The outer 26x26 grid is filled with impenetrable steel so only the
+        inner 12x12 region is playable.  Inside the arena there are steel
+        pillars for cover, a tiny water patch, and forest for partial
+        visibility — matching the spec's 'small arena: mixed terrain'.
+        """
+        # Fill everything with steel first.
+        layout = [[int(TileType.STEEL) for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
 
-        # Eagle/base near bottom-center as a visual landmark.
-        eagle_x, eagle_y = GRID_WIDTH // 2, GRID_HEIGHT - 2
-        layout[eagle_y][eagle_x] = TileType.EAGLE
+        # 12x12 arena centered on the 26x26 grid.
+        ARENA_SIZE = 12
+        arena_left   = (GRID_WIDTH  - ARENA_SIZE) // 2   # 7
+        arena_top    = (GRID_HEIGHT - ARENA_SIZE) // 2   # 7
+        arena_right  = arena_left + ARENA_SIZE            # 19
+        arena_bottom = arena_top  + ARENA_SIZE            # 19
 
-        # Steel cover pillars for tactical play.
-        for y in range(5, 21):
-            if y % 3 == 0:
-                layout[y][6] = TileType.STEEL
-                layout[y][GRID_WIDTH - 7] = TileType.STEEL
+        # Clear the interior to empty (playable space).
+        for y in range(arena_top, arena_bottom):
+            for x in range(arena_left, arena_right):
+                layout[y][x] = int(TileType.EMPTY)
 
-        for x in range(9, GRID_WIDTH - 9):
-            if x % 4 == 0:
-                layout[8][x] = TileType.STEEL
-                layout[16][x] = TileType.STEEL
+        # Surround the arena with a steel border ring.
+        for x in range(arena_left, arena_right):
+            layout[arena_top][x]        = int(TileType.STEEL)
+            layout[arena_bottom - 1][x] = int(TileType.STEEL)
+        for y in range(arena_top, arena_bottom):
+            layout[y][arena_left]      = int(TileType.STEEL)
+            layout[y][arena_right - 1] = int(TileType.STEEL)
 
-        # Small forest patches for visibility mind games.
-        for y in range(10, 13):
-            for x in range(2, 5):
-                layout[y][x] = TileType.FOREST
-            for x in range(GRID_WIDTH - 5, GRID_WIDTH - 2):
-                layout[y][x] = TileType.FOREST
+        # Eagle near bottom-center of the arena.
+        eagle_x = (arena_left + arena_right) // 2   # 13
+        eagle_y = arena_bottom - 2                   # 17
+        layout[eagle_y][eagle_x] = int(TileType.EAGLE)
 
-        return layout, (eagle_x, eagle_y), BOSS_PLAYER_SPAWN
+        # Steel cover pillars inside the arena.
+        pillars = [
+            (arena_left + 2, arena_top + 2),
+            (arena_right - 3, arena_top + 2),
+            (arena_left + 2, arena_bottom - 4),
+            (arena_right - 3, arena_bottom - 4),
+            (eagle_x - 2, arena_top + 5),
+            (eagle_x + 2, arena_top + 5),
+        ]
+        for px, py in pillars:
+            if arena_top < py < arena_bottom - 1 and arena_left < px < arena_right - 1:
+                layout[py][px] = int(TileType.STEEL)
+
+        # Small water patch in the mid-top area.
+        water_y = arena_top + 3
+        for x in range(eagle_x - 1, eagle_x + 2):
+            if arena_left < x < arena_right - 1:
+                layout[water_y][x] = int(TileType.WATER)
+
+        # Forest patches on the flanks.
+        for y in range(arena_top + 4, arena_top + 7):
+            lx = arena_left + 1
+            rx = arena_right - 2
+            if arena_left < lx < arena_right - 1:
+                layout[y][lx] = int(TileType.FOREST)
+            if arena_left < rx < arena_right - 1:
+                layout[y][rx] = int(TileType.FOREST)
+
+        # Boss spawns at the top of the arena; player at the bottom.
+        boss_spawn   = (eagle_x, arena_top  + 1)
+        player_spawn = (eagle_x, arena_bottom - 3)
+
+        return layout, (eagle_x, eagle_y), player_spawn

@@ -16,7 +16,8 @@ from battle_city.tanks.basic_tank import BasicTank
 from battle_city.tanks.boss_tank import BossTank
 from battle_city.tanks.fast_tank import FastTank
 from battle_city.tanks.player_tank import PlayerTank
-from battle_city.settings import SCORE_ARMOR, SCORE_BASIC, SCORE_BOSS, SCORE_BRICK, TILE_SIZE
+from battle_city.tanks.power_tank import PowerTank
+from battle_city.settings import SCORE_ARMOR, SCORE_BASIC, SCORE_BOSS, SCORE_BRICK, SCORE_POWER, TILE_SIZE
 
 
 @dataclass
@@ -42,6 +43,7 @@ class CollisionSystem:
         armor_tanks: list[ArmorTank],
         fast_tanks: list[FastTank],
         boss: BossTank | None,
+        power_tanks: list[PowerTank] | None = None,
     ) -> CollisionResult:
         """Handle collisions. Returns summary for scoring and game state."""
         score = 0
@@ -49,6 +51,8 @@ class CollisionSystem:
         score += self._handle_bullet_basic_tank(basic_tanks, bullets)
         score += self._handle_bullet_fast_tank(fast_tanks, bullets)
         score += self._handle_bullet_armor_tank(armor_tanks, bullets)
+        if power_tanks:
+            score += self._handle_bullet_power_tank(power_tanks, bullets)
         if boss is not None:
             score += self._handle_bullet_boss(boss, bullets)
         eagle_destroyed, brick_score = self._handle_bullet_world(bullets, eagle)
@@ -146,6 +150,23 @@ class CollisionSystem:
                     died = tank.take_hit()
                     if died:
                         score += SCORE_ARMOR
+                    break
+        return score
+
+    def _handle_bullet_power_tank(self, power_tanks: list[PowerTank], bullets: BulletManager) -> int:
+        score = 0
+        for bullet in bullets.iter_bullets():
+            if not bullet.alive or bullet.owner != "player":
+                continue
+            for tank in power_tanks:
+                if not tank.is_alive():
+                    continue
+                if tank.rect.collidepoint(bullet.pos.x, bullet.pos.y):
+                    bullet.alive = False
+                    self.effects.spawn(tank.center)
+                    died = tank.take_hit()
+                    if died:
+                        score += SCORE_POWER
                     break
         return score
 

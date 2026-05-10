@@ -32,6 +32,7 @@ from battle_city.tanks.armor_tank import ArmorTank
 from battle_city.tanks.basic_tank import BasicTank
 from battle_city.tanks.fast_tank import FastTank
 from battle_city.tanks.player_tank import PlayerTank
+from battle_city.tanks.power_tank import PowerTank
 
 
 @dataclass
@@ -60,12 +61,13 @@ class HUD:
         fast_tanks: Optional[list[FastTank]],
         armor_tanks: Optional[list[ArmorTank]],
         hud_data: Optional[HUDData],
+        power_tanks: Optional[list[PowerTank]] = None,
     ) -> None:
         self._draw_player_panel(surface, player)
         if hud_data is not None:
             self._draw_score_panel(surface, hud_data)
             self._draw_wave_panel(surface, hud_data)
-        self._draw_minimap(surface, grid, player, basic_tanks, fast_tanks, armor_tanks, boss)
+        self._draw_minimap(surface, grid, player, basic_tanks, fast_tanks, armor_tanks, boss, power_tanks)
 
         if boss is not None and boss.is_alive():
             self._draw_boss_bar(surface, boss)
@@ -128,6 +130,7 @@ class HUD:
         fast_tanks: Optional[list[FastTank]],
         armor_tanks: Optional[list[ArmorTank]],
         boss: Optional[BossTank],
+        power_tanks: Optional[list[PowerTank]] = None,
     ) -> None:
         size = MINIMAP_TILE
         width = grid.width * size
@@ -154,6 +157,8 @@ class HUD:
         for tank in fast_tanks or []:
             dot(tank.grid_pos, MINIMAP_ENEMY)
         for tank in armor_tanks or []:
+            dot(tank.grid_pos, MINIMAP_ENEMY)
+        for tank in power_tanks or []:
             dot(tank.grid_pos, MINIMAP_ENEMY)
         if boss is not None:
             dot(boss.grid_pos, MINIMAP_BOSS)

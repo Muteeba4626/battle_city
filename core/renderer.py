@@ -51,6 +51,7 @@ from battle_city.tanks.basic_tank import BasicTank
 from battle_city.tanks.boss_tank import BossTank
 from battle_city.tanks.fast_tank import FastTank
 from battle_city.tanks.player_tank import PlayerTank
+from battle_city.tanks.power_tank import PowerTank
 from battle_city.ui.hud import HUD, HUDData
 from battle_city.settings import (
     COLOR_BG,
@@ -117,6 +118,7 @@ class Renderer:
         fast_tanks: Optional[list[FastTank]] = None,
         boss: Optional[BossTank] = None,
         hud_data: Optional["HUDData"] = None,
+        power_tanks: Optional[list[PowerTank]] = None,
     ) -> None:
         self._apply_screen_shake()
         self.screen.fill(COLOR_BG)
@@ -139,6 +141,8 @@ class Renderer:
             self._draw_fast_tanks(fast_tanks)
         if armor_tanks is not None:
             self._draw_armor_tanks(armor_tanks)
+        if power_tanks is not None:
+            self._draw_power_tanks(power_tanks)
         if boss is not None:
             self._draw_boss_tank(boss)
             if self.state.show_ai_state:
@@ -150,9 +154,11 @@ class Renderer:
                 self._draw_fast_ai_states(fast_tanks)
             if armor_tanks is not None:
                 self._draw_armor_ai_states(armor_tanks)
+            if power_tanks is not None:
+                self._draw_power_ai_states(power_tanks)
             if boss is not None:
                 self._draw_boss_ai_state(boss)
-            self._draw_algorithm_panel(basic_tanks, fast_tanks, armor_tanks, boss)
+            self._draw_algorithm_panel(basic_tanks, fast_tanks, armor_tanks, boss, power_tanks)
         if eagle is not None and not eagle.alive:
             self._draw_destroyed_eagle(eagle)
         if effects is not None:
@@ -164,7 +170,7 @@ class Renderer:
         if self.state.show_tile_coords:
             self._draw_tile_coords()
         if player is not None:
-            self.hud.draw(self.screen, player, boss, self.grid, basic_tanks, fast_tanks, armor_tanks, hud_data)
+            self.hud.draw(self.screen, player, boss, self.grid, basic_tanks, fast_tanks, armor_tanks, hud_data, power_tanks)
         if self.state.show_performance:
             self._draw_performance_panel()
         self._draw_state_overlays()
@@ -352,6 +358,36 @@ class Renderer:
             self._draw_health_bar(screen_center, tank.health.hp / max(1, tank.health.max_hp), ARMOR_TANK_COLOR)
             self._draw_enemy_label("A*", screen_center, ARMOR_TANK_COLOR)
 
+    def _draw_power_tanks(self, tanks: list[PowerTank]) -> None:
+        from battle_city.settings import POWER_TANK_COLOR, POWER_TANK_ACCENT, POWER_TANK_HURT
+        for tank in tanks:
+            base_surface = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
+            body_rect = base_surface.get_rect().inflate(-5, -5)
+            body_color = POWER_TANK_HURT if tank.hurt_timer > 0 else POWER_TANK_COLOR
+            pygame.draw.rect(base_surface, body_color, body_rect, border_radius=4)
+            pygame.draw.rect(base_surface, POWER_TANK_ACCENT, body_rect, 2, border_radius=4)
+
+            # Slightly wider turret to visually distinguish from Armor
+            turret_width = max(5, TILE_SIZE // 5)
+            turret_rect = pygame.Rect(
+                body_rect.centerx - turret_width // 2,
+                body_rect.top - 2,
+                turret_width,
+                body_rect.height // 2,
+            )
+            pygame.draw.rect(base_surface, POWER_TANK_ACCENT, turret_rect, border_radius=2)
+
+            rotated = pygame.transform.rotate(base_surface, tank.facing_angle)
+            recoil = tank.recoil_offset()
+            center_x = tank.pixel_pos.x + TILE_SIZE / 2 + recoil.x
+            center_y = tank.pixel_pos.y + TILE_SIZE / 2 + recoil.y
+            screen_center = (center_x + self.camera.offset[0], center_y + self.camera.offset[1])
+            rect = rotated.get_rect(center=screen_center)
+            self.screen.blit(rotated, rect)
+            self._draw_enemy_indicator(screen_center)
+            self._draw_health_bar(screen_center, tank.health.hp / max(1, tank.health.max_hp), POWER_TANK_COLOR)
+            self._draw_enemy_label("Util", screen_center, POWER_TANK_COLOR)
+
     def _draw_boss_tank(self, boss: BossTank) -> None:
         base_surface = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
         body_rect = base_surface.get_rect().inflate(-2, -2)
@@ -448,6 +484,14 @@ class Renderer:
     def _draw_armor_ai_states(self, tanks: list[ArmorTank]) -> None:
         for tank in tanks:
             label = self.ai_font.render(f"A*: {tank.state}", True, AI_TEXT_COLOR)
+            x = tank.pixel_pos.x + self.camera.offset[0]
+            y = tank.pixel_pos.y + self.camera.offset[1] - 18
+            self.screen.blit(label, (x, y))
+
+    def _draw_power_ai_states(self, tanks: list[PowerTank]) -> None:
+        from battle_city.settings import POWER_TANK_COLOR
+        for tank in tanks:
+            label = self.ai_font.render(f"Util: {tank.state}", True, POWER_TANK_COLOR)
             x = tank.pixel_pos.x + self.camera.offset[0]
             y = tank.pixel_pos.y + self.camera.offset[1] - 18
             self.screen.blit(label, (x, y))
@@ -566,6 +610,7 @@ class Renderer:
         fast_tanks: Optional[list[FastTank]],
         armor_tanks: Optional[list[ArmorTank]],
         boss: Optional[BossTank],
+        power_tanks: Optional[list[PowerTank]] = None,
     ) -> None:
         lines = ["Algorithms:"]
         if basic_tanks:
@@ -574,6 +619,8 @@ class Renderer:
             lines.append("Greedy (Fast Tank)")
         if armor_tanks:
             lines.append("A* (Armor Tank)")
+        if power_tanks:
+            lines.append("Utility (Power Tank)")
         if boss is not None:
             lines.append("Minimax (Boss)")
 

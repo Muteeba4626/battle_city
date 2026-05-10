@@ -85,6 +85,18 @@ ARMOR_TANK_HURT = (255, 120, 120)
 ASTAR_PATH_COLOR = (120, 200, 255)
 ASTAR_PATH_NODE = (180, 235, 255)
 
+# Power Tank (Utility-Based)
+POWER_TANK_SPEED_TILES = 5          # between Basic (4) and Fast (7)
+POWER_TANK_SHOOT_COOLDOWN = 0.6
+POWER_TANK_SPAWN = (12, 4)
+
+POWER_TANK_COLOR = (80, 220, 160)   # teal-green
+POWER_TANK_ACCENT = (200, 255, 235)
+POWER_TANK_HURT = (255, 200, 80)
+POWER_PATH_COLOR = (80, 220, 160)
+
+SCORE_POWER = 80                     # between Basic (50) and Armor (120)
+
 # Boss Tank (Minimax)
 BOSS_MODE = False
 BOSS_MAX_HP = 10
